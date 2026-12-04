@@ -1,11 +1,37 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import StoragePanel from "../components/StoragePanel";
 import useLoad from "../hooks/useLoad";
+import { errorMessage } from "../services/api";
+import { cleanupClients } from "../services/clientsApi";
 import { getDashboard } from "../services/galleryApi";
 import { statusClass, statusLabel } from "./Galleries";
 
 export default function AdminDashboard() {
-  const { data, loading, error } = useLoad(getDashboard);
+  const { data, loading, error, reload } = useLoad(getDashboard);
+  const [resetting, setResetting] = useState(false);
+  const [note, setNote] = useState(null);
+
+  // "Reset" on the Total clients card: removes clients who have no galleries, then recounts.
+  async function resetClients() {
+    if (!window.confirm("Remove clients that have no galleries and recount? Clients with galleries are not touched.")) return;
+    setResetting(true);
+    setNote(null);
+    try {
+      const { removed } = await cleanupClients();
+      setNote({
+        type: "success",
+        text: removed
+          ? `Removed ${removed} client${removed === 1 ? "" : "s"} with no galleries. The count is now up to date.`
+          : "Nothing to clean up: every client has at least one gallery.",
+      });
+      reload();
+    } catch (err) {
+      setNote({ type: "error", text: errorMessage(err) });
+    } finally {
+      setResetting(false);
+    }
+  }
 
   const stats = data && [
     ["Total galleries", data.total_galleries],
@@ -20,6 +46,7 @@ export default function AdminDashboard() {
       <h1 className="page-title">Dashboard</h1>
       {loading && <p className="notice">Loading…</p>}
       {error && <p className="error">{error}</p>}
+      {note && <p className={`message ${note.type}`}>{note.text}</p>}
 
       {data && (
         <>
@@ -28,6 +55,11 @@ export default function AdminDashboard() {
               <div className="stat-card" key={label}>
                 <p className="stat-label">{label}</p>
                 <p className="stat-value">{value}</p>
+                {label === "Total clients" && (
+                  <button className="btn" style={{ marginTop: 8, padding: "6px 12px", fontSize: "0.8rem" }} onClick={resetClients} disabled={resetting}>
+                    {resetting ? "Resetting…" : "Reset"}
+                  </button>
+                )}
               </div>
             ))}
           </div>

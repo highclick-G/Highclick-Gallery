@@ -1,7 +1,9 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from . import account_views, client_views, photo_views, portal_views, selection_views, storage_views, views
+from . import (
+    account_views, client_manage_views, client_views, photo_views, portal_views, selection_views, storage_views, views,
+)
 
 router = DefaultRouter()
 router.register("admin/galleries", views.GalleryViewSet, basename="gallery")
@@ -13,6 +15,8 @@ urlpatterns = [
     path("auth/me/", account_views.me),
     path("auth/change-password/", account_views.change_password),
     path("admin/dashboard/", views.dashboard),
+    path("admin/clients/cleanup/", client_manage_views.cleanup_clients),
+    path("admin/clients/<int:client_id>/", client_manage_views.delete_client),
     path("admin/clients/<int:client_id>/portal/", portal_views.portal_token),
     path("admin/clients/<int:client_id>/portal/reset/", portal_views.reset_portal_token),
     path("admin/storage/", storage_views.storage_accounts),
