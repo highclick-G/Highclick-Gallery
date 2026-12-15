@@ -73,7 +73,7 @@ export default function AdminSettings() {
           <h2 className="section-title">Uploads and storage</h2>
           <div className="detail-grid" style={{ marginTop: 0 }}>
             <div className="detail-item"><span>Allowed photo types</span><strong>JPG, PNG, WebP</strong></div>
-            <div className="detail-item"><span>Maximum size per photo</span><strong>25 MB</strong></div>
+            <div className="detail-item"><span>Maximum size per photo</span><strong>50MB</strong></div>
             <div className="detail-item"><span>Photo storage</span><strong>Cloudinary (private originals)</strong></div>
             <div className="detail-item"><span>Server</span><strong>{import.meta.env.VITE_API_BASE_URL}</strong></div>
           </div>

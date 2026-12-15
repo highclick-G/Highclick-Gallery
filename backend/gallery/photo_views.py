@@ -12,7 +12,7 @@ from .models import Gallery, Photo
 logger = logging.getLogger(__name__)
 
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
-MAX_MB = 25
+MAX_MB = 50
 
 
 def looks_like_image(file):

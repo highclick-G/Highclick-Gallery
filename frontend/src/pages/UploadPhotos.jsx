@@ -7,7 +7,7 @@ import { deletePhoto, listPhotos, uploadPhoto } from "../services/photoService";
 import "../styles/upload.css";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_MB = 25;
+const MAX_MB = 50;
 const sizeText = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`);
 
 export default function UploadPhotos() {
@@ -70,7 +70,7 @@ export default function UploadPhotos() {
     let failed = 0;
 
     async function worker() {
-      for (let item; (item = next.shift()); ) {
+      for (let item; (item = next.shift());) {
         patch(item.id, { status: "uploading" });
         try {
           const photo = await uploadPhoto(galleryId, item.file, (p) => patch(item.id, { progress: p }));
