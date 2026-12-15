@@ -4,10 +4,12 @@ import useLoad from "../hooks/useLoad";
 import { errorMessage } from "../services/api";
 import { listGalleries } from "../services/galleryApi";
 import { deletePhoto, listPhotos, uploadPhoto } from "../services/photoService";
+import { fitUnder } from "../utils/compressImage";
 import "../styles/upload.css";
 
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_MB = 50;
+const MAX_MB = 50; // biggest file you can pick
+const CLOUD_MAX_MB = 9.5; // Cloudinary Free allows 10 MB per photo. Plus: 19, Advanced: 39.
 const sizeText = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.round(b / 1024)} KB`);
 
 export default function UploadPhotos() {
@@ -70,15 +72,17 @@ export default function UploadPhotos() {
     let failed = 0;
 
     async function worker() {
-      for (let item; (item = next.shift());) {
-        patch(item.id, { status: "uploading" });
+      for (let item; (item = next.shift()); ) {
+        patch(item.id, { status: "preparing" });
         try {
-          const photo = await uploadPhoto(galleryId, item.file, (p) => patch(item.id, { progress: p }));
+          const file = await fitUnder(item.file, CLOUD_MAX_MB * 1048576); // shrinks big photos
+          patch(item.id, { status: "uploading" });
+          const photo = await uploadPhoto(galleryId, file, (p) => patch(item.id, { progress: p }));
           setPhotos((list) => [...list, photo]);
           dropFromQueue(item);
           ok++;
         } catch (err) {
-          patch(item.id, { status: "error", error: errorMessage(err) });
+          patch(item.id, { status: "error", error: err.response ? errorMessage(err) : err.message });
           failed++;
         }
       }
@@ -139,7 +143,7 @@ export default function UploadPhotos() {
         onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(e.dataTransfer.files); }}
       >
         <h2>Drop photos here</h2>
-        <p>or click to browse · JPG, PNG or WebP · up to {MAX_MB} MB each</p>
+        <p>or click to browse · JPG, PNG or WebP · up to {MAX_MB} MB each · photos over {CLOUD_MAX_MB} MB are shrunk automatically</p>
         <input
           ref={inputRef} type="file" multiple hidden accept="image/jpeg,image/png,image/webp"
           onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }}
@@ -160,12 +164,17 @@ export default function UploadPhotos() {
             {queue.map((item) => (
               <div className="queue-card" key={item.id}>
                 <img src={item.preview} alt="" />
-                <button className="remove-btn" aria-label="Remove from queue" disabled={item.status === "uploading"} onClick={() => dropFromQueue(item)}>✕</button>
+                <button
+                  className="remove-btn" aria-label="Remove from queue"
+                  disabled={item.status === "uploading" || item.status === "preparing"}
+                  onClick={() => dropFromQueue(item)}
+                >✕</button>
                 <div className="queue-info">
                   <div className="queue-name" title={item.file.name}>{item.file.name}</div>
                   <div className={`queue-meta ${item.status === "error" ? "err" : ""}`}>
                     {item.status === "error" && item.error}
-                    {item.status === "waiting" && sizeText(item.file.size)}
+                    {item.status === "waiting" && `${sizeText(item.file.size)}${item.file.size > CLOUD_MAX_MB * 1048576 ? " · will be shrunk" : ""}`}
+                    {item.status === "preparing" && "Optimising…"}
                     {item.status === "uploading" && (item.progress >= 100 ? "Saving…" : `Uploading ${item.progress}%`)}
                   </div>
                   {item.status === "uploading" && <div className="progress"><div style={{ width: `${item.progress}%` }} /></div>}
