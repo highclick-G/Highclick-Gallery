@@ -51,25 +51,31 @@ class GallerySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"expiry_date": "The expiry date can't be before the photoshoot date."})
         return attrs
 
-    def _client_from(self, data, fallback_name=None):
+    def _client_from(self, data, current=None):
         email = data.pop("client_email").strip().lower()
-        name = data.pop("client_name", None) or fallback_name
-        phone = data.pop("client_phone", "")
-        client, created = Client.objects.get_or_create(email=email, defaults={"name": name, "phone": phone})
-        if not created:
-            client.name = name or client.name
-            client.phone = phone or client.phone
-            client.save()
-        return client
+        name = data.pop("client_name", None)
+        phone = data.pop("client_phone", None)
+        if current:  # when editing, anything not sent keeps its current value
+            name = name if name is not None else current.name
+            phone = phone if phone is not None else current.phone
+        name, phone = (name or "").strip(), (phone or "").strip()
+        # Same email + name + phone = the same client. Anything different = a different client.
+        # Existing clients are never changed, so other galleries keep their own details.
+        client = Client.objects.filter(email=email, name__iexact=name, phone=phone).first()
+        return client or Client.objects.create(email=email, name=name, phone=phone)
 
     def create(self, validated_data):
         validated_data["client"] = self._client_from(validated_data)
         return super().create(validated_data)
 
     def update(self, instance, validated_data):
+        old_client = instance.client
         if "client_email" in validated_data:
-            validated_data["client"] = self._client_from(validated_data, instance.client.name)
+            validated_data["client"] = self._client_from(validated_data, old_client)
         else:
             validated_data.pop("client_name", None)
             validated_data.pop("client_phone", None)
-        return super().update(instance, validated_data)
+        instance = super().update(instance, validated_data)
+        if old_client.pk != instance.client_id and not old_client.galleries.exists():
+            old_client.delete()  # nobody uses the old client entry any more
+        return instance

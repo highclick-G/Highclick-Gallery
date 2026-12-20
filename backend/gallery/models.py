@@ -13,7 +13,7 @@ def generate_token():
 
 class Client(models.Model):
     name = models.CharField(max_length=120)
-    email = models.EmailField(unique=True)
+    email = models.EmailField(db_index=True)  # not unique: same email + different name or phone = a different client
     phone = models.CharField(max_length=30, blank=True)
     # Secret key of this client's portal page. Created the first time the studio asks for it.
     portal_token = models.CharField(max_length=64, unique=True, null=True, blank=True, editable=False)
@@ -23,7 +23,7 @@ class Client(models.Model):
         ordering = ["-created_at"]
 
     def save(self, *args, **kwargs):
-        self.email = self.email.strip().lower()  # one client per email address
+        self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
 
     def ensure_portal_token(self):

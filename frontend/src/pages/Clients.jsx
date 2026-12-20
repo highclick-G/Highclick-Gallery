@@ -12,16 +12,16 @@ export default function Clients() {
   const [copied, setCopied] = useState(null);
   const [actionError, setActionError] = useState("");
 
-  // Group the galleries by client (the API sends each gallery with its client).
-  const byEmail = new Map();
+  // Group the galleries by client. Each client record has its own id.
+  const byId = new Map();
   for (const g of [...(galleries || [])].reverse()) {
-    const entry = byEmail.get(g.client.email) || { ...g.client, galleries: [] };
+    const entry = byId.get(g.client.id) || { ...g.client, galleries: [] };
     entry.galleries.push(g);
-    byEmail.set(g.client.email, entry);
+    byId.set(g.client.id, entry);
   }
 
   const text = search.trim().toLowerCase();
-  const clients = [...byEmail.values()]
+  const clients = [...byId.values()]
     .reverse()
     .filter((c) => !text || `${c.name} ${c.email} ${c.phone}`.toLowerCase().includes(text));
 
@@ -49,14 +49,14 @@ export default function Clients() {
       {error && <p className="error">{error}</p>}
       {actionError && <p className="error">{actionError}</p>}
 
-      {galleries && byEmail.size === 0 && (
+      {galleries && byId.size === 0 && (
         <div className="empty">
           <p>No clients yet. A client is added automatically when you create their first gallery.</p>
           <Link to="/admin/galleries/new" className="btn btn-gold">Create a gallery</Link>
         </div>
       )}
 
-      {byEmail.size > 0 && (
+      {byId.size > 0 && (
         <>
           <label className="field" style={{ maxWidth: 360 }}>
             Search clients
@@ -79,7 +79,7 @@ export default function Clients() {
                     const latest = c.galleries[c.galleries.length - 1];
                     const done = c.galleries.filter((g) => g.status === "submitted" || g.status === "completed").length;
                     return (
-                      <tr key={c.email}>
+                      <tr key={c.id}>
                         <td className="cell-title">{c.name}<div className="cell-sub">{c.email}</div></td>
                         <td>{c.phone || "—"}</td>
                         <td>{c.galleries.length}</td>
