@@ -1,19 +1,32 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import JSZip from "jszip";
 import Lightbox from "../components/Lightbox";
 import useLoad from "../hooks/useLoad";
 import { completeGallery, reopenGallery } from "../services/galleryApi";
 import { errorMessage } from "../services/api";
-import { downloadZip, getSelected, saveFile } from "../services/selectionApi";
+import { getSelected, saveFile } from "../services/selectionApi";
 import { selectionStatus } from "./SelectedPhotos";
 import "../styles/client.css"; // lightbox styles
 import "../styles/selected.css";
+
+// Two photos can share a filename, so the second one becomes name_2.jpg
+function uniqueName(filename, used) {
+  const dot = filename.lastIndexOf(".");
+  const stem = dot > 0 ? filename.slice(0, dot) : filename;
+  const ext = dot > 0 ? filename.slice(dot) : "";
+  let name = filename;
+  for (let n = 2; used.has(name.toLowerCase()); n++) name = `${stem}_${n}${ext}`;
+  used.add(name.toLowerCase());
+  return name;
+}
 
 export default function SelectedGallery() {
   const { id } = useParams();
   const { data, loading, error, reload } = useLoad(() => getSelected(id), [id]);
   const [open, setOpen] = useState(null);
   const [busy, setBusy] = useState("");
+  const [zipNote, setZipNote] = useState("");
   const [actionError, setActionError] = useState("");
 
   if (loading && !data) return <p className="notice">Loading…</p>;
@@ -33,10 +46,27 @@ export default function SelectedGallery() {
       setActionError(err.response ? errorMessage(err) : err.message);
     } finally {
       setBusy("");
+      setZipNote("");
     }
   }
 
-  const zip = () => run("zip", async () => saveFile(await downloadZip(g.id), `${g.title}-selected.zip`));
+  // The ZIP is built in YOUR browser. Each photo comes straight from Cloudinary,
+  // so none of it passes through the Render server (this saves Render bandwidth).
+  const zip = () =>
+    run("zip", async () => {
+      const archive = new JSZip();
+      const used = new Set();
+      for (let i = 0; i < photos.length; i++) {
+        setZipNote(`Preparing ZIP… ${i + 1} of ${photos.length}`);
+        const response = await fetch(photos[i].download);
+        if (!response.ok) throw new Error(`Could not download ${photos[i].filename}. Please try again.`);
+        archive.file(uniqueName(photos[i].filename, used), await response.blob());
+      }
+      setZipNote("Saving ZIP…");
+      const blob = await archive.generateAsync({ type: "blob", compression: "STORE" });
+      saveFile(blob, `${g.title}-selected.zip`);
+    });
+
   const complete = () => run("complete", async () => { await completeGallery(g.id); reload(); });
   const reopen = () => run("reopen", async () => { await reopenGallery(g.id); reload(); });
   const exportNames = () =>
@@ -49,14 +79,14 @@ export default function SelectedGallery() {
         <h1 className="page-title">{g.title}</h1>
         <span className={`badge badge-${status.cls}`}>{status.label}</span>
       </div>
-      <p style={{ color: "var(--muted)" }}>
+      <p style={{ opacity: 0.7 }}>
         {g.client.name} · {photos.length} of {g.photo_count} photos selected (limit {g.selection_limit})
         {g.submitted_at && ` · submitted ${new Date(g.submitted_at).toLocaleString()}`}
       </p>
 
       <div className="actions" style={{ marginTop: 20 }}>
         <button className="btn btn-gold" onClick={zip} disabled={photos.length === 0 || busy === "zip"}>
-          {busy === "zip" ? "Preparing ZIP…" : "Download all as ZIP"}
+          {busy === "zip" ? zipNote || "Preparing ZIP…" : "Download all as ZIP"}
         </button>
         <button className="btn" onClick={exportNames} disabled={photos.length === 0}>Export filenames</button>
         {g.status === "submitted" && (
