@@ -1,0 +1,20 @@
+/* Client folders on the Galleries page */
+.folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; margin-top: 20px; }
+.folder {
+  position: relative; display: block; background: #fff; border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 6px 18px 18px 18px; padding: 22px 20px 18px; color: inherit;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+.folder::before { /* the little tab on top of a folder */
+  content: ""; position: absolute; top: -9px; left: -1px; width: 64px; height: 10px;
+  background: #fff; border: 1px solid rgba(0, 0, 0, 0.1); border-bottom: 0; border-radius: 8px 8px 0 0;
+}
+.folder:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08); border-color: var(--gold); }
+.folder svg { width: 54px; height: 54px; fill: var(--gold); }
+.folder-name { font-family: var(--font-serif); font-size: 1.7rem; line-height: 1.1; margin-top: 12px; }
+.folder-sub { font-size: 0.8rem; opacity: 0.6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; font-size: 0.78rem; }
+.folder-meta span { background: rgba(0, 0, 0, 0.05); border-radius: 999px; padding: 3px 12px; }
+.folder-meta .waiting { background: #fdecc8; color: #8a5300; }
+.crumbs { font-size: 0.9rem; opacity: 0.7; margin-bottom: 8px; }
+.crumbs a { text-decoration: underline; }
